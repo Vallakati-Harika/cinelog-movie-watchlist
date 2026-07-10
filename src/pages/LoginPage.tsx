@@ -14,49 +14,47 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  function checkEmailExists(emailValue: string) {
-    const raw = localStorage.getItem('cinelog-users');
-    if (!raw) return false;
+  async function checkEmailExists(emailValue: string) {
     try {
-      const users = JSON.parse(raw) as Record<string, { name: string; password: string; avatarColor: string }>;
-      return Boolean(users[emailValue.toLowerCase()]);
+      const res = await fetch(`/api/auth/check-email?email=${encodeURIComponent(emailValue)}`);
+      const data = await res.json();
+      return Boolean(data.exists);
     } catch {
       return false;
     }
   }
 
-  function updateEmail(value: string) {
+  async function updateEmail(value: string) {
     setEmail(value);
     const trimmed = value.trim();
     if (!trimmed) {
       setEmailExists(null);
       return;
     }
-    setEmailExists(checkEmailExists(trimmed));
+    const exists = await checkEmailExists(trimmed);
+    setEmailExists(exists);
   }
 
-  function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError('');
     setLoading(true);
 
-    setTimeout(() => {
-      if (isRegister) {
-        if (!name.trim()) { setError('Please enter your name.'); setLoading(false); return; }
-        if (!email.trim()) { setError('Please enter your email.'); setLoading(false); return; }
-        if (password.length < 4) { setError('Password must be at least 4 characters.'); setLoading(false); return; }
-        const result = register(name.trim(), email.trim(), password);
-        if (!result.success) { setError(result.error || 'Registration failed.'); setLoading(false); return; }
-      } else {
-        if (!email.trim()) { setError('Please enter your email.'); setLoading(false); return; }
-        if (!password) { setError('Please enter your password.'); setLoading(false); return; }
-        const result = login(email.trim(), password);
-        if (!result.success) { setError(result.error || 'Login failed.'); setLoading(false); return; }
-      }
+    if (isRegister) {
+      if (!name.trim()) { setError('Please enter your name.'); setLoading(false); return; }
+      if (!email.trim()) { setError('Please enter your email.'); setLoading(false); return; }
+      if (password.length < 4) { setError('Password must be at least 4 characters.'); setLoading(false); return; }
+      const result = await register(name.trim(), email.trim(), password);
+      if (!result.success) { setError(result.error || 'Registration failed.'); setLoading(false); return; }
+    } else {
+      if (!email.trim()) { setError('Please enter your email.'); setLoading(false); return; }
+      if (!password) { setError('Please enter your password.'); setLoading(false); return; }
+      const result = await login(email.trim(), password);
+      if (!result.success) { setError(result.error || 'Login failed.'); setLoading(false); return; }
+    }
 
-      setLoading(false);
-      navigate('/dashboard');
-    }, 400);
+    setLoading(false);
+    navigate('/dashboard');
   }
 
   return (

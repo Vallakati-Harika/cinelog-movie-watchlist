@@ -9,13 +9,12 @@ export interface AuthUser {
 export interface AuthContextType {
   user: AuthUser | null;
   isLoggedIn: boolean;
-  login: (email: string, password: string) => { success: boolean; error?: string };
-  register: (name: string, email: string, password: string) => { success: boolean; error?: string };
+  login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  register: (name: string, email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => void;
 }
 
 const AUTH_KEY = 'cinelog-auth';
-const USERS_KEY = 'cinelog-users';
 
 const AVATAR_COLORS = [
   '#8b5cf6', '#ec4899', '#06b6d4', '#10b981', '#f59e0b', '#ef4444', '#6366f1',
@@ -45,42 +44,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [user]);
 
-  function getUsers(): Record<string, { name: string; password: string; avatarColor: string }> {
+  async function login(email: string, password: string) {
     try {
-      const raw = localStorage.getItem(USERS_KEY);
-      return raw ? JSON.parse(raw) : {};
-    } catch {
-      return {};
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setUser(data.user);
+        return { success: true };
+      }
+      return { success: false, error: data.error || 'Login failed.' };
+    } catch (err) {
+      return { success: false, error: 'Cannot connect to authentication server.' };
     }
   }
 
-  function saveUsers(users: Record<string, { name: string; password: string; avatarColor: string }>) {
-    localStorage.setItem(USERS_KEY, JSON.stringify(users));
-  }
-
-  function login(email: string, password: string) {
-    const users = getUsers();
-    const entry = users[email.toLowerCase()];
-    if (!entry) {
-      return { success: false, error: 'No account found with this email.' };
-    }
-    if (entry.password !== password) {
-      return { success: false, error: 'Incorrect password.' };
-    }
-    setUser({ email: email.toLowerCase(), name: entry.name, avatarColor: entry.avatarColor });
-    return { success: true };
-  }
-
-  function register(name: string, email: string, password: string) {
-    const users = getUsers();
-    if (users[email.toLowerCase()]) {
-      return { success: false, error: 'An account with this email already exists.' };
-    }
+  async function register(name: string, email: string, password: string) {
     const avatarColor = getRandomColor();
-    users[email.toLowerCase()] = { name, password, avatarColor };
-    saveUsers(users);
-    setUser({ email: email.toLowerCase(), name, avatarColor });
-    return { success: true };
+    try {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, password, avatarColor }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setUser(data.user);
+        return { success: true };
+      }
+      return { success: false, error: data.error || 'Registration failed.' };
+    } catch (err) {
+      return { success: false, error: 'Cannot connect to authentication server.' };
+    }
   }
 
   function logout() {
