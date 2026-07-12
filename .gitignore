@@ -26,4 +26,6 @@ dist-ssr
 
 # Local Databases
 database.sqlite
+cinelog.db
+user-data.csv
 
